@@ -63,9 +63,40 @@ function requireAdmin(req, res, next) {
 }
 
 // protege a gestão de acessos (somente SUPER-ADMIN)
-function requireSuperAdmin(req, res, next) {
-  if (req.session?.perfil === 'SUPER-ADMIN') return next();
-  return res.status(403).json({ erro: 'Sem permissão' });
+// function requireSuperAdmin(req, res, next) {
+//   if (req.session?.perfil === 'SUPER-ADMIN') return next();
+//   return res.status(403).json({ erro: 'Sem permissão' });
+// }
+
+// use o código real da tabela `permissoes`
+const PERMISSAO_GERENCIAR = 'GERENCIAR_USUARIOS';
+
+async function requireGerenciarUsuarios(req, res, next) {
+  try {
+    const login = req.session?.adLogin;
+    if (!login) return res.status(401).json({ erro: 'Não autenticado' });
+
+    const { rows } = await pool.query(
+      `SELECT u.perfil,
+              EXISTS (
+                SELECT 1 FROM usuarios_acesso_permissoes p
+                 WHERE p.login = u.login AND p.permissao = $2
+              ) AS tem_permissao
+         FROM usuarios_acesso u
+        WHERE u.login = $1`,
+      [login, PERMISSAO_GERENCIAR]
+    );
+    const acesso = rows[0];
+
+    if (acesso && (acesso.perfil === 'SUPER-ADMIN' || acesso.tem_permissao)) {
+      req.acesso = { perfil: acesso.perfil }; // usado na rota PUT
+      return next();
+    }
+    return res.status(403).json({ erro: 'Sem permissão' });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ erro: 'Erro ao verificar permissão' });
+  }
 }
 
 
@@ -707,7 +738,7 @@ app.post('/api/logout', (req, res) => {
 const normalizarLogin = (login) => String(login || '').trim().toLowerCase();
 
 // Catálogo de permissões
-app.get('/api/acessos/permissoes', requireAuth, requireSuperAdmin, async (req, res) => {
+app.get('/api/acessos/permissoes', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT codigo, nome, descricao, padrao_admin AS "padraoAdmin"
@@ -721,7 +752,7 @@ app.get('/api/acessos/permissoes', requireAuth, requireSuperAdmin, async (req, r
 });
 
 // Pesquisa usuários no Active Directory
-app.get('/api/acessos/ad', requireAuth, requireSuperAdmin, async (req, res) => {
+app.get('/api/acessos/ad', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   const q = String(req.query.q || '').trim();
   if (q.length < 3) return res.json([]);
 
@@ -737,7 +768,7 @@ app.get('/api/acessos/ad', requireAuth, requireSuperAdmin, async (req, res) => {
 });
 
 // Lista quem já tem acesso
-app.get('/api/acessos/usuarios', requireAuth, requireSuperAdmin, async (req, res) => {
+app.get('/api/acessos/usuarios', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT u.login, u.nome AS "nomeCompleto", u.email, u.perfil,
@@ -755,7 +786,7 @@ app.get('/api/acessos/usuarios', requireAuth, requireSuperAdmin, async (req, res
 });
 
 // Adiciona um usuário do AD
-app.post('/api/acessos/usuarios', requireAuth, requireSuperAdmin, async (req, res) => {
+app.post('/api/acessos/usuarios', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   const login = normalizarLogin(req.body.login);
   if (!login) return res.status(400).json({ erro: 'Informe o usuário.' });
 
@@ -795,7 +826,7 @@ app.post('/api/acessos/usuarios', requireAuth, requireSuperAdmin, async (req, re
 });
 
 // Detalhe de um usuário
-app.get('/api/acessos/usuarios/:login', requireAuth, requireSuperAdmin, async (req, res) => {
+app.get('/api/acessos/usuarios/:login', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   const login = normalizarLogin(req.params.login);
   try {
     const { rows } = await pool.query(
@@ -829,12 +860,16 @@ app.get('/api/acessos/usuarios/:login', requireAuth, requireSuperAdmin, async (r
 });
 
 // Salva perfil e permissões
-app.put('/api/acessos/usuarios/:login', requireAuth, requireSuperAdmin, async (req, res) => {
+app.put('/api/acessos/usuarios/:login', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   const login = normalizarLogin(req.params.login);
   const { perfil, permissoes } = req.body;
 
   if (!['ADMIN', 'SUPER-ADMIN'].includes(perfil) || !Array.isArray(permissoes)) {
     return res.status(400).json({ erro: 'Dados inválidos.' });
+  }
+
+  if (perfil === 'SUPER-ADMIN' && req.acesso.perfil !== 'SUPER-ADMIN') {
+  return res.status(403).json({ erro: 'Somente SUPER-ADMIN pode conceder o perfil SUPER-ADMIN.' });
   }
 
   const client = await pool.connect();
@@ -873,7 +908,7 @@ app.put('/api/acessos/usuarios/:login', requireAuth, requireSuperAdmin, async (r
 });
 
 // Remove o acesso de um usuário
-app.delete('/api/acessos/usuarios/:login', requireAuth, requireSuperAdmin, async (req, res) => {
+app.delete('/api/acessos/usuarios/:login', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   const login = normalizarLogin(req.params.login);
   if (login === req.session.adLogin) {
     return res.status(400).json({ erro: 'Você não pode remover o seu próprio acesso.' });

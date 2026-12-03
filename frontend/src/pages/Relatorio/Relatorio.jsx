@@ -100,11 +100,17 @@ export default function Relatorio() {
   // Permissão para desmarcar (vem do backend, a partir do login no AD)
   const [podeDesmarcar, setPodeDesmarcar] = useState(false);
   const [desmarcando, setDesmarcando] = useState(false);
+  const [podeExportar, setPodeExportar] = useState(false);
 
   useEffect(() => {
     fetch(`${API_BASE_URL}/api/auth/status`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setPodeDesmarcar(!!d?.podeDesmarcar))
+      .then((d) => {
+        setPodeDesmarcar(!!d?.podeDesmarcar);
+        setPodeExportar(
+          d?.perfil === "SUPER-ADMIN" || !!d?.permissoes?.includes("EXPORTAR_RELATORIOS")
+        );
+      })
       .catch(() => { });
   }, []);
 
@@ -235,14 +241,15 @@ export default function Relatorio() {
   const filtrosAtuaisLabel = { sala, status: statusSel, periodo };
 
   const handleGerarPdf = useCallback(() => {
+    if (!podeExportar) return;
     abrirJanelaPdf(filtrados, filtrosAtuaisLabel);
-  }, [filtrados, sala, statusSel, periodo]);
+  }, [podeExportar, filtrados, sala, statusSel, periodo]);
 
   const handleExportarPdfModal = useCallback(
     (agendamento) => {
-      if (agendamento) abrirJanelaPdf([agendamento], filtrosAtuaisLabel);
+      if (podeExportar && agendamento) abrirJanelaPdf([agendamento], filtrosAtuaisLabel);
     },
-    [sala, statusSel, periodo]
+    [podeExportar, sala, statusSel, periodo]
   );
 
   return (
@@ -255,7 +262,7 @@ export default function Relatorio() {
             <p className={cn('eyebrow')}>ADMINISTRAÇÃO</p>
             <h1>Histórico de agendamentos</h1>
             <p className={cn('page-subtitle')}>
-            Registros de reservas de salas e auditórios
+              Registros de reservas de salas e auditórios
             </p>
           </div>
         </header>
@@ -277,26 +284,28 @@ export default function Relatorio() {
           onLimpar={limparFiltros}
         />
 
-        <div className={styles.actionsRow}>
-          <button className={styles.btnPrimary} onClick={handleGerarPdf}>
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="16" y1="13" x2="8" y2="13" />
-              <line x1="16" y1="17" x2="8" y2="17" />
-            </svg>
-            Gerar Relatório PDF
-          </button>
-        </div>
+        {podeExportar && (
+          <div className={styles.actionsRow}>
+            <button className={styles.btnPrimary} onClick={handleGerarPdf}>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="16" y1="13" x2="8" y2="13" />
+                <line x1="16" y1="17" x2="8" y2="17" />
+              </svg>
+              Gerar Relatório PDF
+            </button>
+          </div>
+        )}
 
         <div className={styles.card}>
           <HistoricoTable
@@ -322,6 +331,7 @@ export default function Relatorio() {
           solicitacao={detalheAtual}
           onFechar={fecharModal}
           onExportarPDF={handleExportarPdfModal}
+          podeExportar={podeExportar}
           podeDesmarcar={podeDesmarcar}
           desmarcando={desmarcando}
           onDesmarcar={desmarcar}

@@ -8,6 +8,7 @@ export function SolicitacaoModal({
   onExportarPDF,
   onDesmarcar,
   podeDesmarcar = false,
+  podeExportar = false,
 }) {
   const [confirmando, setConfirmando] = useState(false);
   const [desmarcando, setDesmarcando] = useState(false);
@@ -140,6 +141,7 @@ export function SolicitacaoModal({
             </button>
           )}
 
+          {podeExportar && (
           <button className={styles.btnOutline} onClick={() => onExportarPDF(solicitacao)}>
             <svg
               width="15"
@@ -157,6 +159,7 @@ export function SolicitacaoModal({
             </svg>
             Exportar PDF
           </button>
+          )}
           <button className={styles.btnPrimary} onClick={onFechar}>Fechar</button>
         </div>
       </div>
