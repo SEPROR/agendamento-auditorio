@@ -1,0 +1,21 @@
+# Variáveis de ambiente (ignora em qualquer pasta e subpasta)
+.env
+.env.*
+!.env.example
+
+# Dependências (Node.js / Python / etc.)
+**/node_modules/
+**/venv/
+**/.venv/
+
+# Builds e caches comuns
+**/dist/
+**/build/
+**/.next/
+**/__pycache__/
+
+# Arquivos de sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
