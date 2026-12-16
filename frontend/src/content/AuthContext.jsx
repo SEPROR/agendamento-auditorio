@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:2999';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 const AuthContext = createContext(null);
 

@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { Pool } from 'pg';
@@ -13,16 +13,17 @@ const ADAuth = adModule.default;
 const app = express();
 app.use(cors({
   origin: [
-    "http://localhost:5173",
+    "http://10.46.1.11",
+
   ],
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
 }));
 
-// 2. Parser de JSON para requisições POST/PUT
+// 2. Parser de JSON para requisiÃ§Ãµes POST/PUT
 app.use(express.json());
 
-// Configuração de sessão PRIMEIRO
+// ConfiguraÃ§Ã£o de sessÃ£o PRIMEIRO
 app.set('trust proxy', 1);
 
 app.use(session({
@@ -30,51 +31,52 @@ app.use(session({
   resave: false,
   saveUninitialized: false,
   cookie: {
-    secure: process.env.NODE_ENV === 'production', // true só em produção com HTTPS
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    secure: false, // use true apenas se acessar via HTTPS
+    sameSite: 'lax',
     maxAge: 8 * 60 * 60 * 1000
   }
 }));
 
-// Configuração do banco de dados
+
+// ConfiguraÃ§Ã£o do banco de dados
 const pool = new Pool({
   user: process.env.DB_USER,
   host: process.env.DB_HOST,
   database: process.env.DB_NAME,
   password: process.env.DB_PASSWORD,
   port: process.env.DB_PORT,
-  ssl: { rejectUnauthorized: false },
+  //ssl: { rejectUnauthorized: false },
 });
 
 /////////////////////////////////
-/// middleware de autenticação ///
+/// middleware de autenticaÃ§Ã£o ///
 ////////////////////////////////
 
-// protege rotas que dependem da sessão (definido ANTES das rotas que usam)
+// protege rotas que dependem da sessÃ£o (definido ANTES das rotas que usam)
 function requireAuth(req, res, next) {
   if (req.session && req.session.autenticado) return next();
-  return res.status(401).json({ erro: 'Não autenticado' });
+  return res.status(401).json({ erro: 'NÃ£o autenticado' });
 }
 
-// protege rotas de administração (grupo de admin do AD, definido no login)
+// protege rotas de administraÃ§Ã£o (grupo de admin do AD, definido no login)
 function requireAdmin(req, res, next) {
   if (req.session && req.session.isAdmin) return next();
-  return res.status(403).json({ erro: 'Sem permissão' });
+  return res.status(403).json({ erro: 'Sem permissÃ£o' });
 }
 
-// protege a gestão de acessos (somente SUPER-ADMIN)
+// protege a gestÃ£o de acessos (somente SUPER-ADMIN)
 // function requireSuperAdmin(req, res, next) {
 //   if (req.session?.perfil === 'SUPER-ADMIN') return next();
-//   return res.status(403).json({ erro: 'Sem permissão' });
+//   return res.status(403).json({ erro: 'Sem permissÃ£o' });
 // }
 
-// use o código real da tabela `permissoes`
+// use o cÃ³digo real da tabela `permissoes`
 const PERMISSAO_GERENCIAR = 'GERENCIAR_USUARIOS';
 
 async function requireGerenciarUsuarios(req, res, next) {
   try {
     const login = req.session?.adLogin;
-    if (!login) return res.status(401).json({ erro: 'Não autenticado' });
+    if (!login) return res.status(401).json({ erro: 'NÃ£o autenticado' });
 
     const { rows } = await pool.query(
       `SELECT u.perfil,
@@ -92,16 +94,16 @@ async function requireGerenciarUsuarios(req, res, next) {
       req.acesso = { perfil: acesso.perfil }; // usado na rota PUT
       return next();
     }
-    return res.status(403).json({ erro: 'Sem permissão' });
+    return res.status(403).json({ erro: 'Sem permissÃ£o' });
   } catch (err) {
     console.error(err);
-    return res.status(500).json({ erro: 'Erro ao verificar permissão' });
+    return res.status(500).json({ erro: 'Erro ao verificar permissÃ£o' });
   }
 }
 
 
 /////////////////////////////////
-/// configuração email ///
+/// configuraÃ§Ã£o email ///
 ////////////////////////////////
 
 const transporter = nodemailer.createTransport({
@@ -113,7 +115,7 @@ const transporter = nodemailer.createTransport({
 });
 
 /////////////////////////////////
-/// configuração login do AD ///
+/// configuraÃ§Ã£o login do AD ///
 ////////////////////////////////
 
 let adInstance = null;
@@ -135,7 +137,7 @@ async function getADClient() {
 
 
   adInstance.on('error', (err) => {
-    console.error('Erro de conexão com o AD:', err.message);
+    console.error('Erro de conexÃ£o com o AD:', err.message);
   });
 
 
@@ -168,7 +170,7 @@ function normalizeUsername(input) {
 }
 
 /////////////////////////////////////////////
-/// pesquisa de usuários no AD (controle de acessos) ///
+/// pesquisa de usuÃ¡rios no AD (controle de acessos) ///
 /////////////////////////////////////////////
 
 const AD_ATRIBUTOS_BUSCA = ['sAMAccountName', 'displayName', 'mail', 'userAccountControl'];
@@ -216,13 +218,14 @@ async function consultarAD(filtro, limite) {
     });
     return searchEntries.map(entradaParaUsuario).filter((u) => u.login);
   } catch (err) {
-    // o AD devolve "size limit exceeded" quando há mais resultados que o limite;
-    // nesse caso o termo está amplo demais
+    // o AD devolve "size limit exceeded" quando hÃ¡ mais resultados que o limite;
+    // nesse caso o termo estÃ¡ amplo demais
     if (/size ?limit/i.test(err.message)) return [];
     throw err;
   } finally {
-    await client.unbind().catch(() => { });
-  }
+  await client.unbind().catch(() => { });
+}
+
 }
 
 function buscarUsuariosADPorTermo(termo) {
@@ -243,11 +246,11 @@ async function buscarUsuarioADPorLogin(login) {
 
 
 // ==============================================
-// SETOR AUTOMÁTICO A PARTIR DA OU DO AD
+// SETOR AUTOMÃTICO A PARTIR DA OU DO AD
 // ==============================================
 
 
-// Extrai o nome do setor a partir do DN do usuário
+// Extrai o nome do setor a partir do DN do usuÃ¡rio
 function extrairSetorDoDN(dn) {
   if (!dn) return null;
 
@@ -260,7 +263,7 @@ function extrairSetorDoDN(dn) {
 }
 
 // ==============================================
-// PERMISSÃO PARA DESMARCAR RESERVAS
+// PERMISSÃƒO PARA DESMARCAR RESERVAS
 // ==============================================
 
 const PERMISSAO_DESMARCAR = 'DESMARCAR_RESERVAS';
@@ -284,7 +287,7 @@ const PERMISSAO_DESMARCAR = 'DESMARCAR_RESERVAS';
 
 function requireDesmarcar(req, res, next) {
   if (req.session?.podeDesmarcar) return next();
-  return res.status(403).json({ erro: 'Sem permissão para desmarcar reservas' });
+  return res.status(403).json({ erro: 'Sem permissÃ£o para desmarcar reservas' });
 }
 
 
@@ -306,11 +309,11 @@ async function buscarOuCriarSetor(nomeSetorAD) {
       [nomeSetorAD]
     );
 
-    console.log(`🆕 Setor "${nomeSetorAD}" criado automaticamente a partir do AD`);
+    console.log(`ðŸ†• Setor "${nomeSetorAD}" criado automaticamente a partir do AD`);
     return novo.rows[0];
 
   } catch (err) {
-    console.error('❌ Erro ao buscar/criar setor a partir do AD:', err.message);
+    console.error('âŒ Erro ao buscar/criar setor a partir do AD:', err.message);
     return null;
   }
 }
@@ -347,7 +350,7 @@ app.get('/api/salas', async (req, res) => {
   }
 });
 
-// Horários ocupados (usado na tela de agendar). Ignora cancelados e desmarcados.
+// HorÃ¡rios ocupados (usado na tela de agendar). Ignora cancelados e desmarcados.
 app.get('/api/agendamentos', async (req, res) => {
   try {
     const { sala_id } = req.query;
@@ -390,31 +393,31 @@ app.post('/api/agendamentos', requireAuth, async (req, res) => {
       observacoes,
     } = req.body;
 
-    // Nome e setor vêm da sessão do AD
+    // Nome e setor vÃªm da sessÃ£o do AD
     const nome = req.session.usuario;
     const setor_id = req.session.setorId;
     const solicitanteAdLogin = req.session.adLogin || null;
 
-    // E-mail: o informado no formulário; se vazio, usa o e-mail do AD
+    // E-mail: o informado no formulÃ¡rio; se vazio, usa o e-mail do AD
     const emailFinal = email || req.session.email || null;
 
     if (!nome) {
-      return res.status(400).json({ erro: 'Não foi possível identificar seu nome de usuário no Active Directory.' });
+      return res.status(400).json({ erro: 'NÃ£o foi possÃ­vel identificar seu nome de usuÃ¡rio no Active Directory.' });
     }
     if (!setor_id) {
-      return res.status(400).json({ erro: 'Não foi possível identificar seu setor no Active Directory. Contate o administrador.' });
+      return res.status(400).json({ erro: 'NÃ£o foi possÃ­vel identificar seu setor no Active Directory. Contate o administrador.' });
     }
 
     if (!sala || !data || !hora_inicio || !hora_fim) {
-      return res.status(400).json({ erro: 'Campos obrigatórios faltando' });
+      return res.status(400).json({ erro: 'Campos obrigatÃ³rios faltando' });
     }
 
     const HORA_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
     if (!HORA_REGEX.test(hora_inicio) || !HORA_REGEX.test(hora_fim)) {
-      return res.status(400).json({ erro: 'Formato de horário inválido (use HH:MM)' });
+      return res.status(400).json({ erro: 'Formato de horÃ¡rio invÃ¡lido (use HH:MM)' });
     }
     if (hora_fim <= hora_inicio) {
-      return res.status(400).json({ erro: 'O horário de término deve ser depois do início' });
+      return res.status(400).json({ erro: 'O horÃ¡rio de tÃ©rmino deve ser depois do inÃ­cio' });
     }
 
     await client.query('BEGIN');
@@ -436,10 +439,10 @@ app.post('/api/agendamentos', requireAuth, async (req, res) => {
     if (conflito.rows.length > 0) {
       await client.query('ROLLBACK');
       const c = conflito.rows[0];
-      return res.status(409).json({ erro: `Horário indisponível: já existe reserva das ${c.inicio} às ${c.fim}.` });
+      return res.status(409).json({ erro: `HorÃ¡rio indisponÃ­vel: jÃ¡ existe reserva das ${c.inicio} Ã s ${c.fim}.` });
     }
 
-    // Busca o usuário pelo nome; se não existir, cria
+    // Busca o usuÃ¡rio pelo nome; se nÃ£o existir, cria
     const usuarioResult = await client.query(
       'SELECT id FROM usuarios WHERE nome = $1',
       [nome]
@@ -493,22 +496,22 @@ app.post('/api/agendamentos', requireAuth, async (req, res) => {
 
     await client.query('COMMIT');
 
-    // E-mail de confirmação (não derruba o agendamento se falhar)
+    // E-mail de confirmaÃ§Ã£o (nÃ£o derruba o agendamento se falhar)
     const detalhes = detalhesResult.rows[0];
     if (detalhes?.email) {
       try {
         await transporter.sendMail({
           from: process.env.GMAIL_USER,
           to: detalhes.email,
-          subject: `Confirmação de agendamento - ${detalhes.sala}`,
+          subject: `ConfirmaÃ§Ã£o de agendamento - ${detalhes.sala}`,
           html: `
-            <h2>Olá, ${detalhes.nome}!</h2>
+            <h2>OlÃ¡, ${detalhes.nome}!</h2>
             <p>Seu agendamento foi confirmado com os seguintes detalhes:</p>
             <ul>
               <li><strong>Setor:</strong> ${detalhes.setor}</li>
               <li><strong>Sala:</strong> ${detalhes.sala}</li>
               <li><strong>Data:</strong> ${detalhes.data}</li>
-              <li><strong>Horário:</strong> ${detalhes.hora_inicio} - ${detalhes.hora_fim}</li>
+              <li><strong>HorÃ¡rio:</strong> ${detalhes.hora_inicio} - ${detalhes.hora_fim}</li>
             </ul>
           `,
         });
@@ -531,7 +534,7 @@ app.post('/api/usuarios', async (req, res) => {
   const { nome, setor_id, email } = req.body;
 
   if (!nome || !setor_id) {
-    return res.status(400).json({ erro: 'Nome e setor são obrigatórios' });
+    return res.status(400).json({ erro: 'Nome e setor sÃ£o obrigatÃ³rios' });
   }
 
   try {
@@ -542,11 +545,11 @@ app.post('/api/usuarios', async (req, res) => {
     res.status(201).json(result.rows[0]);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ erro: 'Erro ao salvar usuário' });
+    res.status(500).json({ erro: 'Erro ao salvar usuÃ¡rio' });
   }
 });
 
-// Relatório (admin): mantém os cancelados/desmarcados e mostra o status
+// RelatÃ³rio (admin): mantÃ©m os cancelados/desmarcados e mostra o status
 app.get('/api/agendamentos/relatorio', requireAuth, requireAdmin, async (req, res) => {
   try {
     const query = `
@@ -570,7 +573,7 @@ app.get('/api/agendamentos/relatorio', requireAuth, requireAdmin, async (req, re
     res.json(result.rows);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ erro: 'Erro ao buscar relatório de agendamentos' });
+    res.status(500).json({ erro: 'Erro ao buscar relatÃ³rio de agendamentos' });
   }
 });
 
@@ -605,14 +608,14 @@ app.get('/api/agendamentos/minhas', requireAuth, async (req, res) => {
 });
 
 
-// Cancela a reserva (dono ou admin). Não apaga: só marca status = 'cancelado'.
+// Cancela a reserva (dono ou admin). NÃ£o apaga: sÃ³ marca status = 'cancelado'.
 app.patch('/api/agendamentos/:id/cancelar', requireAuth, async (req, res) => {
   const id = Number(req.params.id);
   const adLogin = req.session.adLogin;
   const isAdmin = req.session.isAdmin;
 
   if (!Number.isInteger(id)) {
-    return res.status(400).json({ erro: 'ID inválido' });
+    return res.status(400).json({ erro: 'ID invÃ¡lido' });
   }
 
   try {
@@ -622,17 +625,17 @@ app.patch('/api/agendamentos/:id/cancelar', requireAuth, async (req, res) => {
     );
     const ag = rows[0];
 
-    if (!ag) return res.status(404).json({ erro: 'Agendamento não encontrado' });
+    if (!ag) return res.status(404).json({ erro: 'Agendamento nÃ£o encontrado' });
 
     const dono = (ag.solicitante_ad_login || '').toLowerCase() === adLogin;
     if (!dono && !isAdmin) {
-      return res.status(403).json({ erro: 'Sem permissão' });
+      return res.status(403).json({ erro: 'Sem permissÃ£o' });
     }
     if (ag.status === 'cancelado') {
-      return res.status(409).json({ erro: 'Agendamento já cancelado' });
+      return res.status(409).json({ erro: 'Agendamento jÃ¡ cancelado' });
     }
     if (ag.status === 'desmarcado') {
-      return res.status(409).json({ erro: 'Agendamento já foi desmarcado pela administração' });
+      return res.status(409).json({ erro: 'Agendamento jÃ¡ foi desmarcado pela administraÃ§Ã£o' });
     }
 
     await pool.query(
@@ -650,7 +653,7 @@ app.patch('/api/agendamentos/:id/cancelar', requireAuth, async (req, res) => {
 app.patch('/api/agendamentos/:id/desmarcar', requireAuth, requireDesmarcar, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) {
-    return res.status(400).json({ erro: 'ID inválido' });
+    return res.status(400).json({ erro: 'ID invÃ¡lido' });
   }
 
   try {
@@ -671,9 +674,9 @@ app.patch('/api/agendamentos/:id/desmarcar', requireAuth, requireDesmarcar, asyn
     );
     const ag = rows[0];
 
-    if (!ag) return res.status(404).json({ erro: 'Agendamento não encontrado' });
+    if (!ag) return res.status(404).json({ erro: 'Agendamento nÃ£o encontrado' });
     if (ag.status !== 'confirmado') {
-      return res.status(409).json({ erro: `Agendamento já está ${ag.status}` });
+      return res.status(409).json({ erro: `Agendamento jÃ¡ estÃ¡ ${ag.status}` });
     }
 
 
@@ -682,7 +685,7 @@ app.patch('/api/agendamentos/:id/desmarcar', requireAuth, requireDesmarcar, asyn
       [id]
     );
     if (upd.rowCount === 0) {
-      return res.status(409).json({ erro: 'Agendamento já foi alterado por outra pessoa' });
+      return res.status(409).json({ erro: 'Agendamento jÃ¡ foi alterado por outra pessoa' });
     }
 
     console.log(`Reserva ${id} desmarcada por ${req.session.adLogin}`);
@@ -695,14 +698,14 @@ app.patch('/api/agendamentos/:id/desmarcar', requireAuth, requireDesmarcar, asyn
           to: ag.email,
           subject: `Agendamento desmarcado - ${ag.sala}`,
           html: `
-            <h2>Olá, ${ag.nome}!</h2>
-            <p>Seu agendamento foi <strong>desmarcado pela administração</strong> e o horário foi liberado:</p>
+            <h2>OlÃ¡, ${ag.nome}!</h2>
+            <p>Seu agendamento foi <strong>desmarcado pela administraÃ§Ã£o</strong> e o horÃ¡rio foi liberado:</p>
             <ul>
               <li><strong>Sala:</strong> ${ag.sala}</li>
               <li><strong>Data:</strong> ${ag.data}</li>
-              <li><strong>Horário:</strong> ${ag.hora_inicio} - ${ag.hora_fim}</li>
+              <li><strong>HorÃ¡rio:</strong> ${ag.hora_inicio} - ${ag.hora_fim}</li>
             </ul>
-            <p>Em caso de dúvidas, entre em contato com a administração.</p>
+            <p>Em caso de dÃºvidas, entre em contato com a administraÃ§Ã£o.</p>
           `,
         });
         emailEnviado = true;
@@ -710,7 +713,7 @@ app.patch('/api/agendamentos/:id/desmarcar', requireAuth, requireDesmarcar, asyn
         console.error('Reserva desmarcada, mas falhou ao enviar e-mail:', erroEmail.message);
       }
     } else {
-      console.warn(`Reserva ${id} desmarcada, mas o usuário "${ag.nome}" não tem e-mail cadastrado.`);
+      console.warn(`Reserva ${id} desmarcada, mas o usuÃ¡rio "${ag.nome}" nÃ£o tem e-mail cadastrado.`);
     }
 
     res.json({ id, status: 'desmarcado', emailEnviado });
@@ -723,7 +726,7 @@ app.patch('/api/agendamentos/:id/desmarcar', requireAuth, requireDesmarcar, asyn
 app.post('/api/logout', (req, res) => {
   req.session.destroy((err) => {
     if (err) {
-      console.error('Erro ao encerrar sessão:', err);
+      console.error('Erro ao encerrar sessÃ£o:', err);
       return res.status(500).json({ erro: 'Erro ao sair' });
     }
     res.clearCookie('connect.sid');
@@ -737,7 +740,7 @@ app.post('/api/logout', (req, res) => {
 
 const normalizarLogin = (login) => String(login || '').trim().toLowerCase();
 
-// Catálogo de permissões
+// CatÃ¡logo de permissÃµes
 app.get('/api/acessos/permissoes', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   try {
     const { rows } = await pool.query(
@@ -747,11 +750,11 @@ app.get('/api/acessos/permissoes', requireAuth, requireGerenciarUsuarios, async 
     res.json(rows);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ erro: 'Erro ao buscar permissões' });
+    res.status(500).json({ erro: 'Erro ao buscar permissÃµes' });
   }
 });
 
-// Pesquisa usuários no Active Directory
+// Pesquisa usuÃ¡rios no Active Directory
 app.get('/api/acessos/ad', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   const q = String(req.query.q || '').trim();
   if (q.length < 3) return res.json([]);
@@ -763,11 +766,11 @@ app.get('/api/acessos/ad', requireAuth, requireGerenciarUsuarios, async (req, re
     res.json(encontrados.map((u) => ({ ...u, jaTemAcesso: jaTem.has(u.login) })));
   } catch (err) {
     console.error('Erro ao pesquisar no AD:', err.message);
-    res.status(502).json({ erro: 'Não foi possível consultar o Active Directory.' });
+    res.status(502).json({ erro: 'NÃ£o foi possÃ­vel consultar o Active Directory.' });
   }
 });
 
-// Lista quem já tem acesso
+// Lista quem jÃ¡ tem acesso
 app.get('/api/acessos/usuarios', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   try {
     const { rows } = await pool.query(
@@ -781,21 +784,21 @@ app.get('/api/acessos/usuarios', requireAuth, requireGerenciarUsuarios, async (r
     res.json(rows);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ erro: 'Erro ao buscar usuários' });
+    res.status(500).json({ erro: 'Erro ao buscar usuÃ¡rios' });
   }
 });
 
-// Adiciona um usuário do AD
+// Adiciona um usuÃ¡rio do AD
 app.post('/api/acessos/usuarios', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   const login = normalizarLogin(req.body.login);
-  if (!login) return res.status(400).json({ erro: 'Informe o usuário.' });
+  if (!login) return res.status(400).json({ erro: 'Informe o usuÃ¡rio.' });
 
   const client = await pool.connect();
   try {
-    // confirma no AD (não confia em nome/e-mail vindos do navegador)
+    // confirma no AD (nÃ£o confia em nome/e-mail vindos do navegador)
     const adUser = await buscarUsuarioADPorLogin(login);
-    if (!adUser) return res.status(404).json({ erro: 'Usuário não encontrado no Active Directory.' });
-    if (!adUser.ativo) return res.status(400).json({ erro: 'Este usuário está desativado no Active Directory.' });
+    if (!adUser) return res.status(404).json({ erro: 'UsuÃ¡rio nÃ£o encontrado no Active Directory.' });
+    if (!adUser.ativo) return res.status(400).json({ erro: 'Este usuÃ¡rio estÃ¡ desativado no Active Directory.' });
 
     await client.query('BEGIN');
     const ins = await client.query(
@@ -806,9 +809,9 @@ app.post('/api/acessos/usuarios', requireAuth, requireGerenciarUsuarios, async (
     );
     if (ins.rowCount === 0) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ erro: 'Este usuário já tem acesso cadastrado.' });
+      return res.status(409).json({ erro: 'Este usuÃ¡rio jÃ¡ tem acesso cadastrado.' });
     }
-    // começa com as permissões padrão do perfil ADMIN
+    // comeÃ§a com as permissÃµes padrÃ£o do perfil ADMIN
     await client.query(
       `INSERT INTO usuarios_acesso_permissoes (login, permissao)
        SELECT $1, codigo FROM permissoes WHERE padrao_admin`,
@@ -818,14 +821,14 @@ app.post('/api/acessos/usuarios', requireAuth, requireGerenciarUsuarios, async (
     res.status(201).json({ login: adUser.login });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch { }
-    console.error('Erro ao adicionar usuário:', err);
-    res.status(500).json({ erro: 'Erro ao adicionar usuário' });
+    console.error('Erro ao adicionar usuÃ¡rio:', err);
+    res.status(500).json({ erro: 'Erro ao adicionar usuÃ¡rio' });
   } finally {
     client.release();
   }
 });
 
-// Detalhe de um usuário
+// Detalhe de um usuÃ¡rio
 app.get('/api/acessos/usuarios/:login', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   const login = normalizarLogin(req.params.login);
   try {
@@ -834,16 +837,16 @@ app.get('/api/acessos/usuarios/:login', requireAuth, requireGerenciarUsuarios, a
       [login]
     );
     const u = rows[0];
-    if (!u) return res.status(404).json({ erro: 'Usuário não encontrado' });
+    if (!u) return res.status(404).json({ erro: 'UsuÃ¡rio nÃ£o encontrado' });
 
     const perms = await pool.query(
       'SELECT permissao FROM usuarios_acesso_permissoes WHERE login = $1',
       [login]
     );
 
-    // dados atuais do AD (se o AD estiver fora do ar, usa o que está salvo)
+    // dados atuais do AD (se o AD estiver fora do ar, usa o que estÃ¡ salvo)
     let ad = null;
-    try { ad = await buscarUsuarioADPorLogin(login); } catch (e) { console.error('AD indisponível:', e.message); }
+    try { ad = await buscarUsuarioADPorLogin(login); } catch (e) { console.error('AD indisponÃ­vel:', e.message); }
 
     res.json({
       login: u.login,
@@ -855,17 +858,17 @@ app.get('/api/acessos/usuarios/:login', requireAuth, requireGerenciarUsuarios, a
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ erro: 'Erro ao buscar usuário' });
+    res.status(500).json({ erro: 'Erro ao buscar usuÃ¡rio' });
   }
 });
 
-// Salva perfil e permissões
+// Salva perfil e permissÃµes
 app.put('/api/acessos/usuarios/:login', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   const login = normalizarLogin(req.params.login);
   const { perfil, permissoes } = req.body;
 
   if (!['ADMIN', 'SUPER-ADMIN'].includes(perfil) || !Array.isArray(permissoes)) {
-    return res.status(400).json({ erro: 'Dados inválidos.' });
+    return res.status(400).json({ erro: 'Dados invÃ¡lidos.' });
   }
 
   if (perfil === 'SUPER-ADMIN' && req.acesso.perfil !== 'SUPER-ADMIN') {
@@ -878,12 +881,12 @@ app.put('/api/acessos/usuarios/:login', requireAuth, requireGerenciarUsuarios, a
     const upd = await client.query('UPDATE usuarios_acesso SET perfil = $2 WHERE login = $1', [login, perfil]);
     if (upd.rowCount === 0) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ erro: 'Usuário não encontrado' });
+      return res.status(404).json({ erro: 'UsuÃ¡rio nÃ£o encontrado' });
     }
 
     await client.query('DELETE FROM usuarios_acesso_permissoes WHERE login = $1', [login]);
 
-    // SUPER-ADMIN sempre fica com todas; ADMIN usa a lista enviada (só códigos existentes)
+    // SUPER-ADMIN sempre fica com todas; ADMIN usa a lista enviada (sÃ³ cÃ³digos existentes)
     if (perfil === 'SUPER-ADMIN') {
       await client.query(
         'INSERT INTO usuarios_acesso_permissoes (login, permissao) SELECT $1, codigo FROM permissoes',
@@ -901,21 +904,21 @@ app.put('/api/acessos/usuarios/:login', requireAuth, requireGerenciarUsuarios, a
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch { }
     console.error('Erro ao salvar acessos:', err);
-    res.status(500).json({ erro: 'Não foi possível salvar as alterações.' });
+    res.status(500).json({ erro: 'NÃ£o foi possÃ­vel salvar as alteraÃ§Ãµes.' });
   } finally {
     client.release();
   }
 });
 
-// Remove o acesso de um usuário
+// Remove o acesso de um usuÃ¡rio
 app.delete('/api/acessos/usuarios/:login', requireAuth, requireGerenciarUsuarios, async (req, res) => {
   const login = normalizarLogin(req.params.login);
   if (login === req.session.adLogin) {
-    return res.status(400).json({ erro: 'Você não pode remover o seu próprio acesso.' });
+    return res.status(400).json({ erro: 'VocÃª nÃ£o pode remover o seu prÃ³prio acesso.' });
   }
   try {
     const del = await pool.query('DELETE FROM usuarios_acesso WHERE login = $1', [login]);
-    if (del.rowCount === 0) return res.status(404).json({ erro: 'Usuário não encontrado' });
+    if (del.rowCount === 0) return res.status(404).json({ erro: 'UsuÃ¡rio nÃ£o encontrado' });
     res.status(204).end();
   } catch (err) {
     console.error(err);
@@ -934,7 +937,7 @@ app.post('/api/login-ad', async (req, res) => {
   console.log('Recebeu tentativa de login:', usuario);
 
   if (!usuario || !senha) {
-    return res.status(400).json({ success: false, error: 'Usuário e senha são obrigatórios' });
+    return res.status(400).json({ success: false, error: 'UsuÃ¡rio e senha sÃ£o obrigatÃ³rios' });
   }
 
   try {
@@ -951,7 +954,7 @@ app.post('/api/login-ad', async (req, res) => {
     //   ? groups.some((g) => typeof g === 'string' && g.toLowerCase() === targetAdminGroup)
     //   : false;
 
-    // // Permissão para desmarcar: usuário autorizado OU membro de grupo autorizado
+    // // PermissÃ£o para desmarcar: usuÃ¡rio autorizado OU membro de grupo autorizado
     // const loginAD = (user.sAMAccountName || '').toLowerCase();
     // const usuarioAutorizado = DESMARCAR_USUARIOS.includes(loginAD);
     // const grupoAutorizado = groups.some(
@@ -961,7 +964,7 @@ app.post('/api/login-ad', async (req, res) => {
 
     const loginAD = (user.sAMAccountName || '').toLowerCase();
 
-    // Busca perfil e permissões no banco
+    // Busca perfil e permissÃµes no banco
     const acessoRes = await pool.query(
       'SELECT perfil FROM usuarios_acesso WHERE login = $1',
       [loginAD]
@@ -975,9 +978,9 @@ app.post('/api/login-ad', async (req, res) => {
     const permissoes = permsRes.rows.map((r) => r.permissao);
 
     const isAdmin = !!perfil;
-    const podeDesmarcar = permissoes.includes('DESMARCAR_RESERVAS'); // use o código real da sua tabela `permissoes`
+    const podeDesmarcar = permissoes.includes('DESMARCAR_RESERVAS'); // use o cÃ³digo real da sua tabela `permissoes`
 
-    console.log('Permissão de desmarcar:', loginAD, '->', podeDesmarcar);
+    console.log('PermissÃ£o de desmarcar:', loginAD, '->', podeDesmarcar);
 
     const dnUsuario = user.dn || user.distinguishedName;
     const nomeSetorAD = extrairSetorDoDN(dnUsuario);
@@ -986,7 +989,7 @@ app.post('/api/login-ad', async (req, res) => {
     console.log('Setor detectado automaticamente do AD:', nomeSetorAD, '-> setor_id:', setorInfo?.id);
 
     req.session.autenticado = true;
-    req.session.usuario = user.displayName || user.sAMAccountName || user.cn; // Nome do usuário
+    req.session.usuario = user.displayName || user.sAMAccountName || user.cn; // Nome do usuÃ¡rio
     req.session.adLogin = (user.sAMAccountName || loginNormalizado || '').toLowerCase();
     req.session.email = user.mail || null;
     req.session.isAdmin = isAdmin;
@@ -1009,10 +1012,10 @@ app.post('/api/login-ad', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Erro na autenticação AD:', error.message);
+    console.error('Erro na autenticaÃ§Ã£o AD:', error.message);
     return res.status(401).json({
       success: false,
-      error: 'Usuário ou senha inválidos'
+      error: 'UsuÃ¡rio ou senha invÃ¡lidos'
     });
   }
 });
